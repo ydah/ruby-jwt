@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.4.0](https://github.com/ydah/ruby-jwt/compare/v3.3.2...v3.4.0) (2026-11-29)
+
+
+### Features
+
+* **EdDSA:** Accept EdDSA as algorithm header ([ffad2de](https://github.com/ydah/ruby-jwt/commit/ffad2de21f8efde673bc0940948fe81dc64e51be))
+
+
+### Fixes and enhancements
+
+* allow key rotation for EdDSA ([66d9f3f](https://github.com/ydah/ruby-jwt/commit/66d9f3f06bd3ff2d1816c26d193153f99a0949d3))
+* Do not mark the claims as verified when reading an unencoded payload ([#809](https://github.com/ydah/ruby-jwt/issues/809)) ([953e444](https://github.com/ydah/ruby-jwt/commit/953e444258c92d651c2d61a59a25def1b5bf93e4)), closes [#723](https://github.com/ydah/ruby-jwt/issues/723)
+* GitHub workflow files indendation ([a9e52b8](https://github.com/ydah/ruby-jwt/commit/a9e52b89026ebce0d22d57f92db2b82f028e5b3f))
+* **JWT::decode:** raise JWT::DecodeError on invalid signature ([0707b11](https://github.com/ydah/ruby-jwt/commit/0707b112356bbd3fe3452e506ee6dd3aaba103e9))
+* raise `JWT::ClaimValidationError` for a payload that is not a JSON object ([#794](https://github.com/ydah/ruby-jwt/issues/794)) ([04e5ecd](https://github.com/ydah/ruby-jwt/commit/04e5ecdd6d38348eca87e3ad4ddda0235538dc36)), closes [#793](https://github.com/ydah/ruby-jwt/issues/793)
+* Reject a missing iss or sub, and raise claim errors instead of crashing in the iss and jti checks ([#808](https://github.com/ydah/ruby-jwt/issues/808)) ([d487fca](https://github.com/ydah/ruby-jwt/commit/d487fcab7defe2dd5782e334eb1124d9683c0bae))
+* Reject public keys and certificates as HMAC secrets ([d78ddc2](https://github.com/ydah/ruby-jwt/commit/d78ddc2f652d2894ef1085828ea2a75fecc43a88))
+* Try the remaining keys when a verification key is of the wrong type or on another EC curve ([d78ddc2](https://github.com/ydah/ruby-jwt/commit/d78ddc2f652d2894ef1085828ea2a75fecc43a88))
+
 ## [3.3.2](https://github.com/jwt/ruby-jwt/compare/v3.3.1...v3.3.2) (2026-11-28)
 
 
