@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>
+  File: UPGRADING
+  
+    &mdash; Documentation by YARD 0.9.46
+  
+</title>
+
+  <link rel="stylesheet" href="css/style.css" type="text/css">
+
+  <link rel="stylesheet" href="css/common.css" type="text/css">
+
+<script type="text/javascript">
+  pathId = "UPGRADING";
+  relpath = '';
+</script>
+
+
+  <script type="text/javascript" charset="utf-8" src="js/jquery.js"></script>
+
+  <script type="text/javascript" charset="utf-8" src="js/app.js"></script>
+
+
+  </head>
+  <body>
+    <div id="main_progress" aria-hidden="true"></div>
+
+    <div class="nav_wrap">
+      <iframe id="nav" src="file_list.html?1"></iframe>
+      <div id="resizer"></div>
+    </div>
+
+    <div id="main" tabindex="-1">
+      <div id="header">
+        <div id="menu">
+  
+    <a href="_index.html">Index</a> &raquo; 
+    <span class="title">File: UPGRADING</span>
+  
+</div>
+
+        <div id="search">
+  
+    <a class="full_list_link" id="class_list_link"
+        href="class_list.html">
+
+        <svg width="24" height="24">
+          <rect x="0" y="4" width="24" height="4" rx="1" ry="1"></rect>
+          <rect x="0" y="12" width="24" height="4" rx="1" ry="1"></rect>
+          <rect x="0" y="20" width="24" height="4" rx="1" ry="1"></rect>
+        </svg>
+    </a>
+  
+</div>
+        <div class="clear"></div>
+      </div>
+
+      <div id="content"><div id='filecontents'><h1 id="Upgrading_ruby_jwt_to____3_3_2">Upgrading ruby-jwt to &gt;= 3.3.2</h1>
+<h2 id="Claim_checks_fail_when_the_claim_is_missing">Claim checks fail when the claim is missing</h2>
+<p>The <code>iss</code> and <code>sub</code> checks no longer pass for a token that lacks the claim, and the <code>iss</code>, <code>aud</code>, <code>sub</code> and <code>jti</code> checks treat a payload that is not a Hash as having no claims. Each check raises its own error, such as <code>JWT::InvalidIssuerError</code>, instead of passing or raising a plain Ruby error.</p>
+<ul>
+<li><strong><code>iss</code>:</strong> a token without <code>iss</code> fails, whatever the expected issuers are. Issuer Procs and Methods are no longer called with <code>nil</code>, so a Proc written to accept a missing issuer now rejects the token. <code>nil</code> among the expected issuers, as in <code>iss: [ENV['JWT_ISSUER']]</code> with the variable unset, no longer matches a token without <code>iss</code>. Regexp, Proc and Method matchers are only used for a String <code>iss</code>; any other value has to equal one of the expected issuers.</li>
+<li><strong><code>aud</code>:</strong> <code>nil</code> among the expected audiences no longer matches a token whose <code>aud</code> is <code>[null]</code>.</li>
+<li><strong><code>sub</code>:</strong> a token without <code>sub</code> fails, and so does every token when the expected subject is blank. This includes <code>:sub</code> given to <code>JWT::EncodedToken#verify_claims!</code> or <code>JWT::Claims.verify_payload!</code> without a value, which used to pass for tokens without <code>sub</code>.</li>
+<li><strong>Payloads that are not a Hash:</strong> Hash-like objects, such as <code>ActionController::Parameters</code>, given to <code>JWT::Claims.verify_payload!</code> or used as a <code>JWT::Token</code> payload now fail these checks. Convert them with <code>to_h</code> first. <code>JWT.decode</code> is not affected, because it parses the payload from JSON.</li>
+</ul>
+<h2 id="Public_keys_and_certificates_are_rejected_as_HMAC_secrets">Public keys and certificates are rejected as HMAC secrets</h2>
+<p><code>HS256</code>, <code>HS384</code> and <code>HS512</code> reject the PEM and SSH encodings listed below when used as the shared secret. Public keys in other encodings, including DER, bare base64 and JWK JSON strings, are not detected and can still act as HMAC secrets; do not include them in mixed asymmetric/HMAC key lists. Signing with a rejected encoding raises <code>JWT::EncodeError</code>, and verifying with one raises <code>JWT::VerificationKeyError</code>, both with the message <code>HMAC key cannot be a public key or certificate</code>. This covers:</p>
+<ul>
+<li>a public key in PEM, such as <code>-----BEGIN PUBLIC KEY-----</code> or <code>-----BEGIN RSA PUBLIC KEY-----</code>;</li>
+<li>a certificate in PEM, such as <code>-----BEGIN CERTIFICATE-----</code>;</li>
+<li>an OpenSSH public key or certificate, such as <code>ssh-ed25519 AAAA…</code>, including a line from <code>authorized_keys</code>;</li>
+<li>an RFC 4716 SSH public key (<code>---- BEGIN SSH2 PUBLIC KEY ----</code>).</li>
+</ul>
+<p>A public key is known to others by design, so anyone holding it could sign tokens that verify with such a secret. If you use one, replace it with a randomly generated secret. Tokens signed with the old secret will no longer verify. A private key used as the secret is not affected, unless the same string also holds a public key or certificate, as a combined key and certificate file does.</p>
+<h2 id="Every_key_is_tried_when_several_are_given">Every key is tried when several are given</h2>
+<p>When several keys are given for verification, a key that cannot be used for the algorithm, such as an EC key for <code>HS256</code> or an EC key on another curve, no longer stops the remaining keys from being tried. A token now verifies if any key matches. When none does, the error for the first unusable key is raised, as before.</p>
+<p>If you allow an HMAC algorithm alongside an asymmetric one, every String in the key list can now act as an HMAC secret, wherever it is in the list. RSA, ECDSA and EdDSA only accept key objects, so a public key given as a String, in any format, does nothing for them and should not be in the list. Keep the keys for each algorithm apart instead, for example with a key finder block that returns keys based on the token's <code>alg</code> header.</p>
+<h1 id="Upgrading_ruby_jwt_to____3_3_0">Upgrading ruby-jwt to &gt;= 3.3.0</h1>
+<h2 id="Error_hierarchy_revamp">Error hierarchy revamp</h2>
+<p>The <a href="https://github.com/jwt/ruby-jwt/pull/722">error classes were reorganised</a> under a new <code>JWT::Error</code> base class, so failures can be rescued by category instead of one class at a time:</p>
+<ul>
+<li><code>JWT::Error</code> is the base class for everything the gem raises.</li>
+<li><code>JWT::TokenError</code> covers every failure in processing a token, and splits into <code>JWT::MalformedTokenError</code> (the token is structurally invalid), <code>JWT::SignatureError</code> (signature and algorithm problems) and <code>JWT::ClaimValidationError</code> (a claim did not verify).</li>
+<li><code>JWT::VerificationKeyError</code>, a subclass of <code>JWT::VerificationError</code>, says the key or algorithm given for verification cannot be used, as opposed to a signature that does not match.</li>
+</ul>
+<h3 id="Backwards_compatibility">Backwards compatibility</h3>
+<p>This is a backwards compatible change for effectively every application. The new classes were inserted above the existing ones rather than replacing them, so every error class you already rescue keeps its name, its meaning and everything it used to catch. In the ordinary case, upgrading needs no code change at all.</p>
+<p>There is one exception, and it is narrow enough to be worth stating precisely. It applies only if all three of the following are true:</p>
+<ol>
+<li>You rescue around <code>JWT.encode</code>, not around <code>JWT.decode</code>.</li>
+<li>The class you rescue is <code>JWT::DecodeError</code>, <code>JWT::IncorrectAlgorithm</code>, <code>JWT::UnsupportedEcdsaCurve</code> or <code>ArgumentError</code>.</li>
+<li>That rescue is reached at all, which takes a key or algorithm that cannot sign in the first place.</li>
+</ol>
+<p>If any one of the three does not hold, there is nothing to do. If all three do, the fix is a one line change, described in the next section.</p>
+<p>Why that is a small target in practice:</p>
+<ul>
+<li><strong>Decoding is untouched.</strong> <code>JWT::DecodeError</code> is deprecated in favour of the classes above, but it keeps its meaning: every error class except <code>JWT::EncodeError</code> still inherits from it. A <code>rescue JWT::DecodeError</code> around <code>JWT.decode</code> catches everything it caught before, and the specific classes it has always raised, such as <code>JWT::ExpiredSignature</code>, are unchanged.</li>
+<li><strong>Signing that currently works is untouched.</strong> Every case in the table below is an unusable key or algorithm, a misconfiguration that fails on every call made with that key. None of them can be triggered by a particular payload or token, so an application that signs tokens successfully today does not reach them at all.</li>
+<li><strong>Failures you let escape are untouched.</strong> All of these raised before and still raise; only the class changed. Code that does not rescue them behaves exactly as it did.</li>
+</ul>
+<p>One decode-side behaviour did change, but in the direction of catching more: <code>RS*</code> and <code>PS*</code> now reject a key of the wrong type with a <code>JWT::VerificationKeyError</code>, which is a <code>JWT::DecodeError</code>, instead of letting a <code>NoMethodError</code> escape.</p>
+<h3 id="Signing_failures_now_raise__JWT__EncodeError_">Signing failures now raise <code>JWT::EncodeError</code></h3>
+<p>Signing failures used to surface as decode errors, and are now consistently <code>JWT::EncodeError</code>, which is deliberately not a <code>JWT::DecodeError</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Signing with</th>
+<th>Used to raise</th>
+<th>Now raises</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a <code>nil</code>, empty or too short HMAC key</td>
+<td><code>JWT::DecodeError</code></td>
+<td><code>JWT::EncodeError</code></td>
+</tr>
+<tr>
+<td>an ECDSA key whose curve does not match the algorithm</td>
+<td><code>JWT::IncorrectAlgorithm</code></td>
+<td><code>JWT::EncodeError</code></td>
+</tr>
+<tr>
+<td>an ECDSA key on an unsupported curve</td>
+<td><code>JWT::UnsupportedEcdsaCurve</code></td>
+<td><code>JWT::EncodeError</code></td>
+</tr>
+<tr>
+<td>a JWK whose <code>alg</code> does not match the algorithm</td>
+<td><code>JWT::DecodeError</code></td>
+<td><code>JWT::EncodeError</code></td>
+</tr>
+<tr>
+<td>an <code>RS*</code> or <code>PS*</code> public key</td>
+<td><code>ArgumentError</code></td>
+<td><code>JWT::EncodeError</code></td>
+</tr>
+</tbody>
+</table>
+<p>If you wrap <code>JWT.encode</code> in <code>rescue JWT::DecodeError</code>, <code>rescue JWT::IncorrectAlgorithm</code> or <code>rescue JWT::UnsupportedEcdsaCurve</code>, rescue <code>JWT::EncodeError</code> or <code>JWT::Error</code> instead.</p>
+<h3 id="Why_this_is_a_minor_release">Why this is a minor release</h3>
+<p>The exception described above is a real incompatibility, and 3.3.0 is still deliberately a minor release rather than a new major.</p>
+<p>The reason is that nothing here turns a call that used to succeed into one that fails, or the other way round. Every case in the table raised an error before and raises an error now, only under a different class. No token is signed that would previously have been refused, no token verifies that would previously have been rejected, and no signature is produced or accepted on different terms than before. What changed is which <code>rescue</code> clause matches on a path that was already failing.</p>
+<p>Weighed against the cost of a second major migration so soon after 3.0.0, that did not seem to warrant one.</p>
+<p>If you find a case where this change affects whether a call succeeds, rather than which error it raises when it fails, please <a href="https://github.com/jwt/ruby-jwt/issues">open an issue</a>. That would be a bug rather than an intended consequence of the reorganisation.</p>
+<h1 id="Upgrading_ruby_jwt_to____3_0_0">Upgrading ruby-jwt to &gt;= 3.0.0</h1>
+<h2 id="Removal_of_the_indirect__RbNaCl__https___github_com_RubyCrypto_rbnacl__dependency">Removal of the indirect <a href="https://github.com/RubyCrypto/rbnacl">RbNaCl</a> dependency</h2>
+<p>Historically, the set of supported algorithms was extended by including the <code>rbnacl</code> gem in the application's Gemfile. On load, ruby-jwt tried to load the gem and, if available, extend the algorithms to those provided by the <code>rbnacl/libsodium</code> libraries. This indirect dependency has caused some maintenance pain and confusion about which versions of the gem are supported.</p>
+<p>Some work to ease the way alternative algorithms can be implemented has been done. This enables the extraction of the algorithm provided by <code>rbnacl</code>.</p>
+<p>The extracted algorithms now live in the <a href="https://rubygems.org/gems/jwt-eddsa">jwt-eddsa</a> gem.</p>
+<h3 id="Dropped_support_for_HS512256">Dropped support for HS512256</h3>
+<p>The algorithm HS512256 (HMAC-SHA-512 truncated to 256-bits) is not part of any JWA/JWT RFC and therefore will not be supported anymore. It was part of the HMAC algorithms provided by the indirect <a href="https://github.com/RubyCrypto/rbnacl">RbNaCl</a> dependency. Currently, there are no direct substitutes for the algorithm.</p>
+<h3 id="_JWT__EncodedToken_payload__will_raise_before_token_is_verified"><code>JWT::EncodedToken#payload</code> will raise before token is verified</h3>
+<p>To avoid accidental use of unverified tokens, the <code>JWT::EncodedToken#payload</code> method will raise an error if accessed before the token signature has been verified.</p>
+<p>To access the payload before verification, use the method <code>JWT::EncodedToken#unverified_payload</code>.</p>
+<h2 id="Stricter_requirements_on_Base64_encoded_data">Stricter requirements on Base64 encoded data</h2>
+<p>Base64 decoding will no longer fallback on the looser RFC 2045. The biggest difference is that the looser version was ignoring whitespaces and newlines, whereas the stricter version raises errors in such cases.</p>
+<p>If you, for example, read tokens from files, there could be problems with trailing newlines. Make sure you trim your input before passing it to the decoding mechanisms.</p>
+<h2 id="Claim_verification_revamp">Claim verification revamp</h2>
+<p>Claim verification has been <a href="https://github.com/jwt/ruby-jwt/pull/605">split into separate classes</a> and has <a href="https://github.com/jwt/ruby-jwt/pull/626">a new API</a>, leading to the following deprecations:</p>
+<ul>
+<li>The <code>::JWT::ClaimsValidator</code> class will be removed in favor of the functionality provided by <code>::JWT::Claims</code>.</li>
+<li>The <code>::JWT::Claims::verify!</code> method will be removed in favor of <code>::JWT::Claims::verify_payload!</code>.</li>
+<li>The <code>::JWT::JWA.create</code> method will be removed.</li>
+<li>The <code>::JWT::Verify</code> class will be removed in favor of the functionality provided by <code>::JWT::Claims</code>.</li>
+<li>Calling <code>::JWT::Claims::Numeric.new</code> with a payload will be removed in favor of <code>::JWT::Claims::verify_payload!(payload, :numeric)</code>.</li>
+<li>Calling <code>::JWT::Claims::Numeric.verify!</code> with a payload will be removed in favor of <code>::JWT::Claims::verify_payload!(payload, :numeric)</code>.</li>
+</ul>
+<h2 id="Algorithm_restructuring">Algorithm restructuring</h2>
+<p>The internal algorithms were <a href="https://github.com/jwt/ruby-jwt/pull/607">restructured</a> to support extensions from separate libraries. The changes led to a few deprecations and new requirements:</p>
+<ul>
+<li>The <code>sign</code> and <code>verify</code> static methods on all the algorithms (<code>::JWT::JWA</code>) will be removed.</li>
+<li>Custom algorithms are expected to include the <code>JWT::JWA::SigningAlgorithm</code> module.</li>
+</ul>
+<h2 id="Base64_the__k__value_for_HMAC_JWKs">Base64 the `k´ value for HMAC JWKs</h2>
+<p>The gem was missing the Base64 encoding and decoding when representing and parsing a HMAC key as a JWK. This issue is now addressed. The added encoding will break compatibility with JWKs produced by older versions of the gem.</p></div></div>
+
+      <div id="footer">
+  Generated on Sun Nov 29 07:08:39 2026 by
+  <a href="https://yardoc.org" title="Yay! A Ruby Documentation Tool" target="_parent">yard</a>
+  0.9.46 (ruby-4.0.10).
+</div>
+
+    </div>
+  </body>
+</html>
